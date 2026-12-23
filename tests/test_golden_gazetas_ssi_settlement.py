@@ -22,16 +22,16 @@ Suelo:
     Kz = 492307.6923077 · 1.6456894786 = 810185.5562 kN/m.
 
 1.2. Rigideces horizontales Kx y Ky:
-    Kx = [G · L / (2 - ν)] · [2.0 + 2.50 · (B/L)^0.85] = 656897.16 kN/m
-    Ky = Kx - [G · L / (0.75 - ν)] · [0.20 · (1 - B/L)] = 656897.16 - 80000.0 = 576897.16 kN/m.
+    Ky (carga paralela a B) = [G · L / (2 - ν)] · [2.0 + 2.50 · (B/L)^0.85] = 656897.16 kN/m
+    Kx (carga paralela a L) = Ky - [G · L / (0.75 - ν)] · [0.10 · (1 - B/L)] = 656897.16 - 40000.0 = 616897.16 kN/m.
 
 1.3. Rigideces rotacionales Krx, Kry, Krz:
     Ix = L · B³ / 12 = 4 · 8 / 12 = 8/3 m⁴ -> Ix^0.75 = 2.080084 m³
     Krx = [G · Ix^0.75 / (1 - ν)] · (L/B)^0.25 · [2.4 + 0.50 · (B/L)] = 809387.61 kNm/rad.
     Iy = B · L³ / 12 = 2 · 64 / 12 = 32/3 m⁴ -> Iy^0.75 = 5.883360 m³
     Kry = [G · Iy^0.75 / (1 - ν)] · [3.0 · (L/B)^0.15] = 2418098.16 kNm/rad.
-    J = Ix + Iy = 40/3 m⁴ -> J^0.75 = 6.9660 m³
-    Krz = 3.5 · G · J^0.75 · (B/L)^0.40 = 1478197.80 kNm/rad.
+    J = Ix + Iy = 40/3 m⁴ -> J^0.75 = 6.9775 m³
+    Krz = 3.5 · G · J^0.75 · (B/L)^0.40 · (J/(B/2)^4)^0.20 = 1480596 · 1.67881 = 2485638 kNm/rad.
 
 2. Simetría en zapata cuadrada (L = B): lo que la física exige y lo que la fuente da.
 
@@ -98,8 +98,8 @@ def test_golden_gazetas_springs_closed_form_and_p_over_k_settlement():
     assert res.Kz_kN_per_m == pytest.approx(810185.556, rel=1e-3)
 
     # 2. Kx y Ky analíticos
-    kx_expected = (80000.0 * 4.0 / (2.0 - 0.35)) * (2.0 + 2.50 * (0.5 ** 0.85))
-    ky_expected = kx_expected - (80000.0 * 4.0 / (0.75 - 0.35)) * (0.20 * (1.0 - 0.50))
+    ky_expected = (80000.0 * 4.0 / (2.0 - 0.35)) * (2.0 + 2.50 * (0.5 ** 0.85))
+    kx_expected = ky_expected - (80000.0 * 4.0 / (0.75 - 0.35)) * (0.10 * (1.0 - 0.50))
     assert res.Kx_kN_per_m == pytest.approx(kx_expected, rel=1e-6)
     assert res.Ky_kN_per_m == pytest.approx(ky_expected, rel=1e-6)
 
@@ -111,7 +111,7 @@ def test_golden_gazetas_springs_closed_form_and_p_over_k_settlement():
     # Coeficientes PUBLICADOS de Gazetas (1991): 0.50, sin termino corrector.
     krx_expected = (80000.0 * (ix ** 0.75) / (1.0 - 0.35)) * ((4.0 / 2.0) ** 0.25 * (2.4 + 0.50 * 0.5))
     kry_expected = (80000.0 * (iy ** 0.75) / (1.0 - 0.35)) * (3.0 * ((4.0 / 2.0) ** 0.15))
-    krz_expected = 3.5 * 80000.0 * (j_pol ** 0.75) * (0.5 ** 0.40)
+    krz_expected = 3.5 * 80000.0 * (j_pol ** 0.75) * (0.5 ** 0.40) * (j_pol / 1.0 ** 4) ** 0.20
 
     assert res.Krx_kNm_per_rad == pytest.approx(krx_expected, rel=1e-6)
     assert res.Kry_kNm_per_rad == pytest.approx(kry_expected, rel=1e-6)

@@ -87,11 +87,13 @@ def evaluate_gazetas(inp: GazetasInput) -> GazetasResult:
     # Fórmulas Gazetas (1991) Table 1 & NIST GCR 12-917-21 Table 2-1 — zapata rectangular L >= B
     # Kz vertical
     Kz = (G * 1e6 * L) / (1 - nu) * (0.73 + 1.54 * (B / L) ** 0.75) / 1000  # kN/m
-    # Kx (parallel to L)
-    Kx = (G * 1e6 * L) / (2 - nu) * (2.0 + 2.50 * (B / L) ** 0.85) / 1000
-    # Ky (perpendicular, parallel to B)
-    Ky = Kx - (G * 1e6 * L) / (0.75 - nu) * (
-        0.20 * (1.0 - B / L)
+    # Ky (carga paralela a B, "lateral" en Gazetas): la MAYOR de las dos. La
+    # influencia de Cerruti pesa mas en la direccion de la carga, asi que una
+    # zapata alargada en esa direccion es mas flexible.
+    Ky = (G * 1e6 * L) / (2 - nu) * (2.0 + 2.50 * (B / L) ** 0.85) / 1000
+    # Kx (carga paralela a L). El coeficiente es 0.20 con semilongitud: 0.10 con L.
+    Kx = Ky - (G * 1e6 * L) / (0.75 - nu) * (
+        0.10 * (1.0 - B / L)
     ) / 1000
 
     # Inercias de contacto del área de la zapata:
@@ -128,7 +130,9 @@ def evaluate_gazetas(inp: GazetasInput) -> GazetasResult:
     ) / 1000
 
     # Krz: Torsión alrededor del eje vertical z
-    Krz = (3.5 * G * 1e6 * J ** 0.75) * ((B / L) ** 0.40) / 1000
+    # El factor (J/b^4)^0.2 lleva el semiancho b = B/2. Sin el, la rigidez salia
+    # 1.2 veces baja en zapata cuadrada y 2.5 con L/B = 4.
+    Krz = (3.5 * G * 1e6 * J ** 0.75) * ((B / L) ** 0.40) * (J / (B / 2.0) ** 4) ** 0.2 / 1000
 
     return GazetasResult(
         Kz_kN_per_m=Kz, Kx_kN_per_m=Kx, Ky_kN_per_m=Ky,

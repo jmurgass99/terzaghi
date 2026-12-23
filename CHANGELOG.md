@@ -11,6 +11,7 @@ Correcciones de la auditoría del 2026-12-23. **Cambian resultados**: revisa los
 - API `/bearing-capacity`: `method` es `chen_ec7` (Anexo D) por defecto; antes, Vesic (+11 % a φ = 30°, +37 % a φ = 20°).
 - `site_response` y `wave_propagation_1d`: `use_impedance_recursion=True` por defecto.
 - `excavation`: con agua sobre el fondo y sin `plug_thickness_m`, `FS_uplift=None`, `uplift_evaluated=False` e `is_safe=False`.
+- `gazetas_springs` y `ssi_springs`: a la torsión `Krz` le faltaba el factor (J/(B/2)⁴)^0,2 (1,2 veces baja en zapata cuadrada, 2,5 con L/B = 4). `Kx` (paralela a L) y `Ky` estaban intercambiadas y su diferencia salía el doble de la debida. El amortiguamiento total cambia con ellas.
 - `piles.mokwa_duncan`: `code` no cambiaba ningún número; queda deprecado con aviso.
 
 ## 1.1.0 — 2026-11-01

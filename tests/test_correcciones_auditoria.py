@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from terzaghi.ags4_plaxis import generate_plaxis_python_script, parse_ags4_text
 from terzaghi.api.app import create_app
 from terzaghi.excavation import ExcavationInput, check_excavation
+from terzaghi.gazetas_springs import GazetasInput, evaluate_gazetas
 from terzaghi.gabion_wall import DESIGN_APPROACHES, GabionLayer, GabionSoil, GabionWall
 from terzaghi.piles import py_reese_sand
 from terzaghi.piles.dynamic_py import MonopileDynamicPyInput, calculate_monopile_dynamic_py
@@ -223,6 +224,48 @@ def test_sitio_dos_capas_pico_por_defecto():
     assert propagate_1d(a, dt, [SoilLayer1D(h, v) for h, v in capas]).peak_freq_Hz == pytest.approx(ref)
     r = propagate_sh_wave(a, dt, [SoilLayer(h, v) for h, v in capas])
     assert r.peak_amplification_freq_Hz == pytest.approx(ref)
+
+
+def _zapata_rigida_cerruti(L: float, B: float, nu: float, n: int) -> np.ndarray:
+    """Rigideces/G (carga paralela a L, a B, torsión) por colocación con la solución de Cerruti.
+
+    Celdas cuadradas de lado B/n con tensión uniforme, sin acoplar con la vertical.
+    """
+    a = B / n
+    m = round(L / a)
+    X, Y = (v.ravel() for v in np.meshgrid((np.arange(m) + 0.5) * a - L / 2, (np.arange(n) + 0.5) * a - B / 2))
+    N = X.size
+    g, w = np.polynomial.legendre.leggauss(4)
+    Axx, Ayy, Axy = np.zeros((3, N, N))
+    for gi, wi in zip(g * a / 2, w / 2):
+        for gj, wj in zip(g * a / 2, w / 2):
+            dx, dy = X[:, None] - X - gi, Y[:, None] - Y - gj
+            r = np.hypot(dx, dy)
+            Axx += wi * wj * ((1 - nu) / r + nu * dx**2 / r**3)
+            Ayy += wi * wj * ((1 - nu) / r + nu * dy**2 / r**3)
+            Axy += wi * wj * nu * dx * dy / r**3
+    # Celda propia: media de 1/r = 4·ln(1 + √2)/a, y la mitad para x²/r³.
+    d = np.arange(N)
+    Axx[d, d] = Ayy[d, d] = 4 * math.log(1 + math.sqrt(2)) / a * (1 - nu / 2)
+    Axy[d, d] = 0.0
+    uno, cero = np.ones(N), np.zeros(N)
+    giros = np.array([np.r_[uno, cero], np.r_[cero, uno], np.r_[-Y, X]]).T
+    F = np.linalg.solve(np.block([[Axx, Axy], [Axy, Ayy]]) / (2 * math.pi), giros)
+    return np.array([F[:N, 0].sum(), F[N:, 1].sum(), (X * F[N:, 2] - Y * F[:N, 2]).sum()])
+
+
+@pytest.mark.parametrize("ratio", [1.0, 2.0, 4.0])
+def test_gazetas_contra_solucion_numerica(ratio):
+    L, B, nu = 2.0 * ratio, 2.0, 0.35
+    ref = 2 * _zapata_rigida_cerruti(L, B, nu, 12) - _zapata_rigida_cerruti(L, B, nu, 6)
+    # Control: torsión de un disco rígido = 16/3·G·r³; el cuadrado queda entre inscrito y circunscrito.
+    if ratio == 1.0:
+        assert 16 / 3 < ref[2] < 16 / 3 * 2**1.5
+    r = evaluate_gazetas(GazetasInput(L_m=L, B_m=B, Vs_m_per_s=1000.0, rho_soil_kg_m3=1.0, nu_soil=nu))
+    k = np.array([r.Kx_kN_per_m, r.Ky_kN_per_m, r.Krz_kNm_per_rad]) / (r.G_soil_MPa * 1000)
+    assert k == pytest.approx(ref, rel=0.12)
+    if ratio > 1:
+        assert ref[0] < ref[1] and k[0] < k[1]
 
 
 def test_excavacion_con_agua_y_sin_tapon_no_se_da_por_segura():
