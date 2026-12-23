@@ -30,8 +30,8 @@ Suelo:
     Krx = [G · Ix^0.75 / (1 - ν)] · (L/B)^0.25 · [2.4 + 0.50 · (B/L)] = 809387.61 kNm/rad.
     Iy = B · L³ / 12 = 2 · 64 / 12 = 32/3 m⁴ -> Iy^0.75 = 5.883360 m³
     Kry = [G · Iy^0.75 / (1 - ν)] · [3.0 · (L/B)^0.15] = 2418098.16 kNm/rad.
-    J = Ix + Iy = 40/3 m⁴ -> J^0.75 = 6.9775 m³
-    Krz = 3.5 · G · J^0.75 · (B/L)^0.40 · (J/(B/2)^4)^0.20 = 1480596 · 1.67881 = 2485638 kNm/rad.
+    J = Ix + Iy = 40/3 m⁴ -> J^0.75 = 6.9776 m³
+    Krz = 3.5 · G · J^0.75 · (B/L)^0.40 · (J/(B/2)^4)^0.20 = 1480642 · 1.67876 = 2485638 kNm/rad.
 
 2. Simetría en zapata cuadrada (L = B): lo que la física exige y lo que la fuente da.
 
