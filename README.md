@@ -39,9 +39,11 @@ Más casos en [`examples/`](examples).
 ## Qué no hace
 
 - Estabilidad de taludes (círculos críticos): para eso está [slipcircle](https://github.com/jmurgass99/slipcircle).
-- Respuesta de sitio con varios estratos: el producto por capa es exacto para una capa sobre base rígida y falla con varias.
+- Respuesta de sitio no lineal: G y ξ no se degradan con la deformación.
 - Grupos de pilotes con la memoria `memos.pile_group_lateral`: no reduce nada para s/D ≥ 1; usa `piles.group` (Brown 1988).
-- Flotación del fondo de excavaciones: `check_excavation` no conoce el espesor del tapón ni la carga del acuífero.
+- Flotación del fondo de excavaciones: sin `plug_thickness_m`, `check_excavation` no la evalúa y devuelve `is_safe=False` si hay agua sobre el fondo.
+- Muros de gaviones con agua en el trasdós, ni la comprobación EQU.
+- El guion de PLAXIS no se ha ejecutado nunca contra un servidor real.
 
 El detalle está en [docs/LIMITACIONES.md](docs/LIMITACIONES.md).
 

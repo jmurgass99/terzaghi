@@ -27,7 +27,7 @@ def main() -> None:
         r = calculate_tunnel_confinement(TunnelWinklerInput(**BASE, thickness_mm=t, unsupported_convergence_ratio=0.3))
         cap = 0.0015 * BASE["E_liner_GPa"] * 1e6 * (t / 1000) / 4.0
         print(f"  {t:6.0f} {r.K_support_kPa_mm:12.1f} {r.equilibrium_pressure_kPa:10.1f} {r.equilibrium_displacement_mm:9.1f} {cap:19.0f} {r.equilibrium_pressure_kPa / cap:6.2f}  {r.equilibrium_status}")
-    print("\nRetrasar el anillo del 10 al 50 % de la convergencia baja la presión que recibe de 472 a 98 kPa a costa de 110 mm más de convergencia: es el principio del NATM. "
+    print("\nRetrasar el anillo del 10 al 50 % de la convergencia baja la presión que recibe de 436 a 75 kPa a costa de 122 mm más de convergencia: es el principio del NATM. "
           "A partir de 100 mm el anillo es tan rígido frente al terreno (K_s ≫ pendiente de la curva de reacción) que p_eq apenas depende del espesor: el equilibrio lo fija el momento de instalación, y el uso de la capacidad de aro se queda por debajo de 0,2. "
           "Un anillo rígido instalado muy pronto en terreno peor puede superar su capacidad de aro (uso > 1) y el paquete lo marca como colapso aunque el terreno sea estable.")
 

@@ -1,8 +1,8 @@
 """El mismo muro de gaviones por los tres enfoques de diseño de EN 1997-1 (DA1-a, DA1-b, DA2), en condición drenada y no drenada, y cuántos cursos hacen falta según la altura.
 
 Muro escalonado de 1,0 a 3,0 m de ancho, relleno φ' = 34°, γ = 19, c_u = 100 kPa, sobrecarga 20 kPa. DA1-a
-factoriza acciones (γ_G 1,35, γ_Q 1,5); DA1-b factoriza materiales (γ_cu 1,4) y la resistencia al
-hundimiento (γ_Rb 1,25); DA2 factoriza acciones y la resistencia al deslizamiento (γ_Rh 1,1). Después se
+factoriza acciones (γ_G 1,35, γ_Q 1,5); DA1-b factoriza materiales (γ_φ 1,25, γ_cu 1,4) y γ_Q 1,3; DA2
+factoriza acciones y resistencias (γ_Rb 1,4, γ_Rh 1,1). Trasdós drenado: el empuje no incluye agua. Después se
 quitan cursos de arriba (H = 5, 4, 3 m) para ver qué verificación gobierna en cada altura.
 
 Ejecutar:  python examples/gabion_wall_design_approaches_da1a_da1b_da2_drained_vs_undrained_and_height_sweep.py
@@ -38,8 +38,8 @@ def main() -> None:
         crit = min(internos, key=lambda c: c.FS)
         gob = min(f, key=f.get)
         print(f"  {w.H:5.0f} {str(anchos):>26} {w.weight_and_moment()[0]:8.0f} {f['ULS-1']:6.2f} {f['ULS-2']:6.2f} {f['ULS-3']:6.2f} {crit.name.split('(')[0].strip() + f' FS {crit.FS:.2f}':>19}  {gob}")
-    print("\nEn las dos condiciones gobierna el deslizamiento (FS 2,2–2,7). En drenado el empuje es un 57 % mayor (γ en vez de γ − γ_w) y el deslizamiento baja a 2,4 (fricción N·tan φ'), mientras el hundimiento se dispara con N_q y N_γ de φ' = 34°. "
-          "DA1-b castiga el hundimiento no drenado (c_u/1,4 y γ_Rb = 1,25: de 3,74 a 2,89) y DA2 el deslizamiento (γ_Rh = 1,1): hay que comprobar las dos combinaciones de DA1, no elegir una.")
+    print("\nEste muro NO cumple: en drenado, DA1-b deja el hundimiento en FS 0,80 (φ'd = atan(tan 34°/1,25) = 28,4°, carga inclinada y sin empotramiento en la puntera), aunque DA1-a y DA2 pasen. "
+          "En no drenado gobierna el deslizamiento, limitado a 0,4·V_d (6.5.3(12)): FS 1,01–1,10. Hay que comprobar las dos combinaciones de DA1 y las dos condiciones, no elegir una.")
 
 
 if __name__ == "__main__":

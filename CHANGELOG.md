@@ -1,5 +1,25 @@
 # Changelog
 
+## Sin publicar
+
+Correcciones de la auditoría del 2026-12-23. **Cambian resultados**: revisa los cálculos hechos con versiones anteriores.
+
+- `gabion_wall`: γ_φ y γ_Q no se aplicaban y los factores de resistencia no eran los del Anexo A. Ahora DA1-a = A1+M1+R1, DA1-b = A2+M2+R1 y DA2 = A1+M1+R2. La sobrecarga del trasdós ya no cuenta como q' en la puntera, el empuje no resta un agua que no se sumaba, el hundimiento usa inclinación de la carga y B', y el deslizamiento no drenado se limita a 0,4·V_d. Los FS bajan mucho en algunos casos (drenado DA1-b: de 13,3 a 0,79 en un muro de 4 m).
+- `piles.py_reese_sand` y la arena de `piles.dynamic_py`: ahora son Reese-Cox-Koop (cuña y flujo, tanh, A). La resistencia **sube** respecto a la versión anterior. Nuevos `reese_sand_ultimate` y `cyclic`.
+- `tunnels`: con φ = 0 el radio plástico se quedaba en R₀ y el túnel salía estable. Los resultados que no existen (terreno que no se sostiene sin soporte) son `None`.
+- `ags4_plaxis`: lectura con `csv` (comas entre comillas); los datos ausentes o ilegibles son `None` o `ValueError`, no 0; el guion compila con identificadores como `BH-01` y ya no apila los estratos de todos los sondeos.
+- API `/bearing-capacity`: `method` es `chen_ec7` (Anexo D) por defecto; antes, Vesic (+11 % a φ = 30°, +37 % a φ = 20°).
+- `site_response` y `wave_propagation_1d`: `use_impedance_recursion=True` por defecto.
+- `excavation`: con agua sobre el fondo y sin `plug_thickness_m`, `FS_uplift=None`, `uplift_evaluated=False` e `is_safe=False`.
+- `gazetas_springs` y `ssi_springs`: a la torsión `Krz` le faltaba el factor (J/(B/2)⁴)^0,2 (1,2 veces baja en zapata cuadrada, 2,5 con L/B = 4). `Kx` (paralela a L) y `Ky` estaban intercambiadas y su diferencia salía el doble de la debida. El amortiguamiento total cambia con ellas.
+- `tunnels`: el desplazamiento en rama plástica usa la solución exacta sin dilatancia, con los términos 2(1 − ν) y (1 − 2ν). Puede subir o bajar; en un caso publicado por Rocscience pasa de 171 a 223 mm, el valor publicado.
+- `integration.fastsap_pysprings`: la arena usa Reese por defecto (`sand_model="legacy"` queda deprecado). La exportación llamaba a `SetMultiLinearPlastic` con argumentos que no existen en la API de CSI, así que nunca pudo funcionar; ahora crea la propiedad y asigna los puntos con `SetMultiLinearPoints`, comprueba el código de retorno y exige `tributary_length_m`.
+- `skempton_bjerrum`: μ se calcula con la solución elástica en vez de una tabla aproximada, que daba asientos hasta un 21 % bajos con 0 < A < 1. A > 1 ya no se recorta a 1.
+- `bearing_inclination` con φ = 0: i_c omitía N_c y reducía de más. En la vía EC7, con H > A'·c_u quedaba i_c = 0,5; ahora es 0, porque la zapata desliza.
+- `ags4_plaxis`: `generate_plaxis_python_script` acepta `nu`; sin él, el guion avisa de que falta.
+- `code` no cambiaba ningún número en `piles.mokwa_duncan`, `skempton_bjerrum`, `unsaturated` ni `fastsap_pysprings`; queda deprecado con aviso.
+- `__version__` coincide con `pyproject.toml` (1.2.0).
+
 ## 1.1.0 — 2026-11-01
 
 Correcciones encontradas al ejecutar los casos de uso del README.

@@ -36,7 +36,7 @@ def main() -> None:
     r = calculate_tunnel_confinement(ESTABLE)
     u_el = (1 + ESTABLE.nu_soil) / (ESTABLE.E_soil_MPa * 1e3) * (ESTABLE.P0_kPa - r.Pcr_kPa) * ESTABLE.R0_m * 1e3
     print(f"Comprobación: desplazamiento al final de la rama elástica u(P_cr) = (1 + ν)/E·(P₀ − P_cr)·R₀ = {u_el:.2f} mm; el anillo de 200 mm toma el {r.equilibrium_pressure_kPa / ESTABLE.P0_kPa * 100:.0f} % de P₀ porque llega tarde (30 %) y la roca ya ha relajado.")
-    print("La rama plástica es la simplificada ((P₀ − P_cr)(R_p/R₀)² + (P_cr − P_i)) y no la de Hoek con (1 − 2ν): orden de magnitud para anteproyecto; el colapso se declara si la convergencia libre supera el 10 % de R₀, si el anillo no equilibra o si supera su tensión de aro (ε_y = 0,0015).")
+    print("La rama plástica no tiene dilatancia (ψ = 0): u = (1 + ν)/E·R₀·[2(1 − ν)(P₀ − P_cr)(R_p/R₀)² − (1 − 2ν)(P₀ − P_i)]. El colapso se declara si la convergencia libre supera el 10 % de R₀, si el anillo no equilibra o si supera su tensión de aro (ε_y = 0,0015).")
 
 
 if __name__ == "__main__":

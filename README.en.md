@@ -39,9 +39,11 @@ More cases in [`examples/`](examples).
 ## What it does not do
 
 - Slope stability (critical circles): use [slipcircle](https://github.com/jmurgass99/slipcircle) for that.
-- Site response with several layers: the per-layer product is exact for one layer over rigid base and fails with several.
+- Nonlinear site response: G and ξ do not degrade with strain.
 - Pile groups with the `memos.pile_group_lateral` memo: it reduces nothing for s/D ≥ 1; use `piles.group` (Brown 1988).
-- Excavation base heave: `check_excavation` does not know the plug thickness or the aquifer load.
+- Excavation uplift: without `plug_thickness_m`, `check_excavation` does not evaluate it and returns `is_safe=False` if there is water above the bottom.
+- Gabion walls with water behind them, or the EQU check.
+- The PLAXIS script has never been run against a real server.
 
 Details are in [docs/LIMITACIONES.md](docs/LIMITACIONES.md) (in Spanish).
 

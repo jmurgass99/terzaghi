@@ -71,13 +71,17 @@ class TestVerificaciones:
         for c in checks:
             assert c.FS > 1.0 and c.ok      # muro estable en DA1a no drenado
 
-    def test_FS_en_rango_razonable(self):
-        # El ejemplo reporta FS portante~3.3, deslizamiento~3.08, vuelco~3.83.
+    def test_FS_DA1a_no_drenado_a_mano(self):
+        # Los FS del ejemplo (3.3, 3.08, 3.83) son caracteristicos, con B completa y
+        # sin el limite 0.4*Vd de 6.5.3(12): no son comparables con estos.
+        # Ka = 0.28271; Pg = 0.5*Ka*19*25 = 67.14; Pq = Ka*20*5 = 28.27 kN/m
+        # Pd = 1.35*67.14 + 1.5*28.27 = 133.05; delta = 34: Hd = 110.30, Pv = 74.40
+        # Vuelco: (431.25 + 74.40*3)/((90.64*5/3 + 42.41*5/2)*cos34) = 654.45/213.13
+        # Deslizamiento: 0.4*(230 + 74.40)/110.30
         w = _wall()
         fs = {c.name.split()[0]: c.FS for c in w.verify_all()}
-        assert 2.0 < fs["ULS-1"] < 15.0
-        assert 1.5 < fs["ULS-2"] < 8.0
-        assert 2.0 < fs["ULS-3"] < 8.0
+        assert fs["ULS-3"] == pytest.approx(654.45 / 213.13, rel=1e-3)
+        assert fs["ULS-2"] == pytest.approx(0.4 * 304.40 / 110.30, rel=1e-3)
 
     def test_design_approaches(self):
         for da in DESIGN_APPROACHES:

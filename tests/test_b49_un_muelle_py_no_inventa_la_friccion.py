@@ -9,8 +9,8 @@ curva se escribia como muelle MultiLinearPlastic en SAP.
 La ruta publicada del hermano (/api/geo/py/reese, terzaghi/api/app.py:41) ya exige
 phi con gt=0: se aplica la misma regla.
 
-NO SE DECIDE AQUI: la formula de arena en si no es un modelo P-y reconocido.
-Sustituirla por `py_reese_sand` cambia cada muelle ~2x: pregunta abierta.
+La formula de arena no es un modelo P-y reconocido: desde 2026-12-23 el valor por
+defecto es `py_reese_sand` y la antigua queda en `sand_model="legacy"`, deprecada.
 """
 from __future__ import annotations
 
@@ -36,8 +36,9 @@ def test_un_su_cero_ya_no_revienta_con_ZeroDivisionError() -> None:
         build_py_curve(PySpringNode(z_m=3.0, D_m=0.6, su_kPa=0.0))
 
 
-def test_GUARDA_una_arena_declarada_da_lo_de_siempre() -> None:
-    pts = build_py_curve(PySpringNode(z_m=3.0, D_m=0.6, phi_deg=30.0))
+def test_GUARDA_la_arena_legacy_da_lo_de_siempre_y_avisa() -> None:
+    with pytest.warns(DeprecationWarning, match="sin referencia"):
+        pts = build_py_curve(PySpringNode(z_m=3.0, D_m=0.6, phi_deg=30.0), sand_model="legacy")
     assert pts[-1][1] == pytest.approx(48.6, abs=1e-6)
 
 

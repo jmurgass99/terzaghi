@@ -105,7 +105,7 @@ def create_router() -> Any:
         phi_deg: float = Field(..., ge=0, le=50)
         c_kPa: float = Field(0.0, ge=0)
         gamma_kN_m3: float = 18.0
-        method: Literal["terzaghi", "meyerhof", "vesic", "brinch_hansen", "chen_ec7"] = "vesic"
+        method: Literal["terzaghi", "meyerhof", "vesic", "brinch_hansen", "chen_ec7"] = "chen_ec7"
         code: Literal["EU", "US", "CO", "AU", "SG"] = "EU"
         e_B_m: float = Field(0.0, ge=0)
         e_L_m: float = Field(0.0, ge=0)
@@ -119,7 +119,10 @@ def create_router() -> Any:
         """Capacidad portante de zapata superficial vía implementación canónica EN 1997-1 Anexo D."""
         try:
             if not payload.use_ec7_canonical:
-                legacy_method = "meyerhof" if payload.method == "chen_ec7" else payload.method
+                if "method" not in payload.model_fields_set:
+                    legacy_method = "vesic"  # valor por defecto histórico de la vía deprecada
+                else:
+                    legacy_method = "meyerhof" if payload.method == "chen_ec7" else payload.method
                 r_leg = evaluate_bearing(
                     BearingCapacityInput(
                         B_m=payload.B_m,

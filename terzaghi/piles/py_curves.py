@@ -2,12 +2,15 @@
 Curvas P-y para pilotes sometidos a carga lateral.
 
 - Matlock (1970) — arcilla blanda saturada
-- Reese, Cox & Koop (1974) — arena (forma hiperbólica simplificada)
+- Reese, Cox & Koop (1974) — arena: resistencia última de cuña y de flujo
+  profundo, con la curva tanh de API RP 2A / RP 2GEO
 
 Cada función retorna ``(p_kN_per_m, y_m)`` para usarse como spring no
 lineal en SAP/ETABS vía OAPI.
 """
 from __future__ import annotations
+
+from math import cos, pi, radians, sin, tan
 
 import numpy as np
 
@@ -47,41 +50,57 @@ def py_matlock_soft_clay(z_m: float, D_m: float, su_kPa: float,
     return p, y
 
 
+def reese_sand_ultimate(z_m: float, D_m: float, phi_deg: float,
+                        gamma_kN_m3: float) -> float:
+    """Resistencia última teórica p_u [kN/m] en arena, Reese, Cox & Koop (1974).
+
+    Menor de la cuña superficial y el flujo profundo, con K0 = 0,4, α = φ/2 y
+    β = 45° + φ/2. Equivale a ``min(C1·z + C2·D, C3·D)·γ'·z`` de API RP 2GEO.
+    """
+    phi = radians(phi_deg)
+    alpha = phi / 2.0
+    beta = pi / 4.0 + phi / 2.0
+    K0 = 0.4
+    Ka = tan(pi / 4.0 - phi / 2.0) ** 2
+    C1 = (
+        K0 * tan(phi) * sin(beta) / (tan(beta - phi) * cos(alpha))
+        + tan(beta) ** 2 * tan(alpha) / tan(beta - phi)
+        + K0 * tan(beta) * (tan(phi) * sin(beta) - tan(alpha))
+    )
+    C2 = tan(beta) / tan(beta - phi) - Ka
+    C3 = Ka * (tan(beta) ** 8 - 1.0) + K0 * tan(phi) * tan(beta) ** 4
+    return min(C1 * z_m + C2 * D_m, C3 * D_m) * gamma_kN_m3 * z_m
+
+
 def py_reese_sand(z_m: float, D_m: float, phi_deg: float,
                    gamma_kN_m3: float = 18.0,
                    k_pH_kN_m3: float = 25_000.0,
-                   n_points: int = 50
+                   n_points: int = 50,
+                   cyclic: bool = False,
                    ) -> tuple[np.ndarray, np.ndarray]:
-    """Curva P-y simplificada (forma hiperbólica) para arena.
+    """Curva P-y de arena: ``p = A·p_u·tanh(k·z·y / (A·p_u))`` (API RP 2A / 2GEO).
 
-    Implementación abreviada del modelo Reese-Cox-Koop:
-    ``p_ult = (Kp² - Ka) · γ·z · D`` (componente de cuña) con un
-    máximo de fricción profundo ``Kp·γ·z·D`` — usamos el menor.
-    Rigidez inicial ``k = k_pH · z`` (Terzaghi).
+    ``p_u`` es la resistencia teórica de Reese, Cox & Koop (1974), ver
+    :func:`reese_sand_ultimate`. ``A = max(3 − 0,8·z/D, 0,9)`` en carga estática
+    y 0,9 en cíclica. El último punto está al 99,9 % de ``A·p_u``.
+
+    Hasta la 1.2.0 se usaba ``min(Kp² − Ka, Kp)·γ·z·D``, que no es de Reese y
+    daba entre 2 y 9 veces menos resistencia.
 
     Args:
         z_m, D_m: profundidad y diámetro del pilote [m].
         phi_deg: ángulo de fricción interna [°].
         gamma_kN_m3: peso específico efectivo.
-        k_pH_kN_m3: módulo de balasto horizontal (Terzaghi).
+        k_pH_kN_m3: módulo inicial k [kN/m³]; depende de la densidad y del
+            nivel freático, el valor por defecto no sirve para cualquier arena.
+        cyclic: usa el factor A cíclico.
     """
-    phi = np.radians(phi_deg)
-    Kp = (1.0 + np.sin(phi)) / (1.0 - np.sin(phi))
-    Ka = 1.0 / Kp
-    p_ult_wedge = (Kp ** 2 - Ka) * gamma_kN_m3 * z_m * D_m
-    p_ult_deep = Kp * gamma_kN_m3 * z_m * D_m
-    p_ult = min(p_ult_wedge, p_ult_deep)
-    if p_ult <= 0:
-        p_ult = 1e-6
-
+    A = 0.9 if cyclic else max(3.0 - 0.8 * z_m / D_m, 0.9)
+    p_ult = max(A * reese_sand_ultimate(z_m, D_m, phi_deg, gamma_kN_m3), 1e-6)
     k_init = k_pH_kN_m3 * max(z_m, 1e-3)
-    y_ref = p_ult / k_init
-    y_max = 10.0 * y_ref
-
-    y = np.linspace(0.0, y_max, n_points)
-    # Forma hiperbólica: p = k_init · y / (1 + y/y_ref)
-    p = (k_init * y) / (1.0 + y / y_ref)
+    y = np.linspace(0.0, 4.0 * p_ult / k_init, n_points)
+    p = p_ult * np.tanh(k_init * y / p_ult)
     return p, y
 
 
-__all__ = ["py_matlock_soft_clay", "py_reese_sand"]
+__all__ = ["py_matlock_soft_clay", "py_reese_sand", "reese_sand_ultimate"]

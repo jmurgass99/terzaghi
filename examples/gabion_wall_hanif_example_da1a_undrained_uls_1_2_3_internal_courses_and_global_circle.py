@@ -20,7 +20,7 @@ def main() -> None:
     wall = GabionWall(layers=layers, soil=soil, gamma_gab=23.0, design_approach="DA1a", drained=False)
     W, M = wall.weight_and_moment()
     print(f"Muro H = {wall.H:.0f} m, B = {wall.B:.1f} m; K_a = (1 − sin 34°)/(1 + sin 34°) = {Ka_rankine(34):.3f} (ejemplo 0,28); W = {W:.0f} kN/m (230); M_estab = {M:.1f} kN·m/m")
-    print(f"Empuje activo característico S_A = ½·K_a·γ'·H² + K_a·q·H = {wall.active_thrust():.1f} kN/m (γ' = γ − γ_w en no drenado); q_f = 5,14·c_u = {5.14 * 100:.0f} kPa")
+    print(f"Empuje activo característico S_A = ½·K_a·γ·H² + K_a·q·H = {wall.active_thrust():.1f} kN/m (trasdós drenado, sin empuje de agua); q_f = 5,14·c_u = {5.14 * 100:.0f} kPa")
     print(f"Factores parciales {wall.design_approach}: {DESIGN_APPROACHES[wall.design_approach]}\n")
     print(f"  {'verificación':30} {'E_d':>9} {'R_d':>9} {'FS = R_d/E_d':>12} {'unidades':>8}  ok   ejemplo Hanif")
     ref = {"ULS-1": "3,3 (con B completa)", "ULS-2": "3,08", "ULS-3": "3,83"}
@@ -34,7 +34,7 @@ def main() -> None:
     g = wall.global_stability_undrained(**circ)
     print(f"\nCírculo global no drenado (r = {r} m, arco {La:.1f} m, bloque {circ['W_kN']:.0f} kN/m con brazo {circ['d_m']} m): M_R = c_u·L_a·r = {g.R_d:.0f}, M_A = {g.E_d:.0f} kN·m/m → FS = {g.FS:.2f}")
     print(f"`verify_full` devuelve {len(wall.verify_full(global_circle=circ))} comprobaciones (3 externas + 5 cursos + 1 global).")
-    print("\nW, K_a y q_f coinciden con el ejemplo; los FS no son comparables uno a uno (3,7/2,7/4,7 frente a 3,3/3,08/3,83) porque el paquete aplica los factores parciales DA1-a a las acciones (γ_G = 1,35) y usa B' = B − 2e en el hundimiento, mientras el ejemplo compara valores característicos con B completa. "
+    print("\nW, K_a y q_f coinciden con el ejemplo; los FS no son comparables uno a uno (3,5/1,1/3,1 frente a 3,3/3,08/3,83) porque el paquete aplica los factores parciales DA1-a a las acciones, usa B' = B − 2e y la inclinación de la carga en el hundimiento y limita el deslizamiento no drenado a 0,4·V_d (EN 1997-1 6.5.3(12)), mientras el ejemplo compara valores característicos con B completa. "
           "Los datos del círculo global son de entrada (radio, arco, peso, brazo): el paquete no busca el círculo crítico; para eso está `slipcircle`.")
 
 
