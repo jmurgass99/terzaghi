@@ -2,9 +2,9 @@
 Propagación de ondas SH 1D en suelos estratificados — método equivalente
 lineal (estilo SHAKE91 / DEEPSOIL).
 
-Incluye tanto la aproximación desacoplada por capa (por defecto) como la
-recursión exacta de impedancias multicapa de Kramer (1996) §7.2.3
-(``use_impedance_recursion=True``).
+Por defecto usa la recursión exacta de impedancias multicapa de Kramer (1996)
+§7.2.3. ``use_impedance_recursion=False`` deja la aproximación desacoplada por
+capa, que solo vale para una capa sobre base rígida.
 """
 from __future__ import annotations
 
@@ -40,10 +40,10 @@ def propagate_sh_wave(
     profile: Sequence[SoilLayer],
     bedrock_Vs: float = 1500.0,
     bedrock_density: float = 2500.0,
-    use_impedance_recursion: bool = False,
+    use_impedance_recursion: bool = True,
     input_motion_type: Literal["outcrop", "within"] = "outcrop",
 ) -> PropagationResult:
-    """Propaga el acelerograma desde bedrock hasta la superficie."""
+    """Propaga el acelerograma desde bedrock hasta la superficie (Kramer por defecto)."""
     if not profile:
         return PropagationResult(
             surface_accel_m_per_s2=input_accel,

@@ -1,8 +1,8 @@
 """Curvas p-y de Matlock (arcilla blanda) y Reese (arena) a varias profundidades, y su exportación como muelles multilineales para SAP2000 (`export_to_fastsap` en seco).
 
 Pilote de 0,6 m. Matlock (1970): p_ult = min(3 + γ'z/s_u + 0,5·z/D, 9)·s_u·D, y_50 = 2,5·ε_50·D, tramo
-cúbico p/p_ult = 0,5·(y/y_50)^(1/3) hasta 8·y_50. Reese-Cox-Koop simplificado en arena: p_ult =
-min((K_p² − K_a), K_p)·γ·z·D, rigidez inicial k_pH·z e hipérbola. Se tabulan p_ult y p(y = 10 mm) a
+cúbico p/p_ult = 0,5·(y/y_50)^(1/3) hasta 8·y_50. Reese-Cox-Koop en arena: p_u = min(cuña,
+flujo) con C1, C2 y C3, p = A·p_u·tanh(k·z·y/(A·p_u)) y A = max(3 − 0,8·z/D, 0,9). Se tabulan p_ult y p(y = 10 mm) a
 z = 1, 3, 6 y 10 m y se generan los puntos (y, p) que `export_to_fastsap` enviaría a
 `PropLink.SetMultiLinearPlastic`. La curva de arena del exportador NO es la de Reese (fórmula sin
 referencia, documentada en el código): se compara aquí para que se vea la diferencia.
@@ -29,7 +29,7 @@ def main() -> None:
         pr, yr = py_reese_sand(z, D, PHI, gamma_kN_m3=GAMMA_S)
         Np = min(3 + GAMMA_C * z / SU + 0.5 * z / D, 9.0)
         print(f"  {z:5.1f} {pm.max():20.1f} {Np:10.2f} {2.5 * 0.02 * D * 1e3:9.1f} {p_at(pm, ym, 0.010):15.1f} | {pr.max():18.1f} {25000 * z / 1e3:13.0f} {p_at(pr, yr, 0.010):15.1f}")
-    print("  En arcilla p_ult crece con z hasta N_p = 9 (aquí desde z ≈ 6 m); en arena crece linealmente con z y la hipérbola llega a p_ult solo asintóticamente.\n")
+    print("  En arcilla p_ult crece con z hasta N_p = 9 (aquí desde z ≈ 6 m); en arena crece más deprisa que z mientras manda la cuña superficial y linealmente cuando manda el flujo profundo.\n")
 
     nodes = tuple(PySpringNode(z_m=z, D_m=D, su_kPa=SU, gamma_kN_m3=GAMMA_C) for z in (1.0, 3.0, 6.0)) + (PySpringNode(z_m=10.0, D_m=D, phi_deg=PHI, gamma_kN_m3=GAMMA_S),)
     cfg = FastSAPPySpringsConfig(nodes=nodes, n_points_curve=8, epsilon_50=0.02, code="EU")

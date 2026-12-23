@@ -11,6 +11,8 @@ import numpy as np
 from typing import List, Tuple
 from pydantic import BaseModel, Field
 
+from .py_curves import py_reese_sand, reese_sand_ultimate
+
 
 # ---------------------------------------------------------------------------
 # Schemas de Entrada Pydantic v2
@@ -81,24 +83,18 @@ def calculate_monopile_dynamic_py(inp: MonopileDynamicPyInput) -> MonopileDynami
         p_static = np.minimum(p_static, p_ult_static)
         
     else:  # sand
-        # Reese-Cox-Koop simplificado para arena
-        phi_rad = math.radians(inp.phi_deg)
-        Kp = (1.0 + math.sin(phi_rad)) / (1.0 - math.sin(phi_rad))
-        Ka = 1.0 / Kp
-        
-        p_ult_wedge = (Kp ** 2 - Ka) * inp.gamma_kN_m3 * inp.z_m * inp.D_m
-        p_ult_deep = Kp * inp.gamma_kN_m3 * inp.z_m * inp.D_m
-        p_ult_static = min(p_ult_wedge, p_ult_deep)
-        p_ult_static = max(p_ult_static, 1e-3)
-        
-        k_init = inp.k_pH_kN_m3 * max(inp.z_m, 1e-3)
-        y_ref = p_ult_static / k_init
-        y_max = 12.0 * y_ref
-        y_arr = np.linspace(0.0, y_max, inp.n_points)
-        
-        # Curva estática hiperbólica
-        p_static = (k_init * y_arr) / (1.0 + y_arr / y_ref)
-        
+        # Reese, Cox & Koop (1974) con la curva tanh de API (misma fuente que py_reese_sand)
+        p_arr, y_arr = py_reese_sand(
+            z_m=inp.z_m, D_m=inp.D_m, phi_deg=inp.phi_deg,
+            gamma_kN_m3=inp.gamma_kN_m3, k_pH_kN_m3=inp.k_pH_kN_m3,
+            n_points=inp.n_points,
+        )
+        p_static = p_arr
+        A = max(3.0 - 0.8 * inp.z_m / inp.D_m, 0.9)
+        p_ult_static = max(
+            A * reese_sand_ultimate(inp.z_m, inp.D_m, inp.phi_deg, inp.gamma_kN_m3), 1e-6
+        )
+
     # 2. Degradación Cíclica debido al número de ciclos N (DNV-RP-C212)
     # p_ult_cyclic = p_ult_static * (1 - lambda_deg * log10(N))
     reduction_factor = 1.0 - inp.degradation_coef * math.log10(inp.num_cycles)

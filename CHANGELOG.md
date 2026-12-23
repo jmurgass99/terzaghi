@@ -1,5 +1,18 @@
 # Changelog
 
+## Sin publicar
+
+Correcciones de la auditoría del 2026-12-23. **Cambian resultados**: revisa los cálculos hechos con versiones anteriores.
+
+- `gabion_wall`: γ_φ y γ_Q no se aplicaban y los factores de resistencia no eran los del Anexo A. Ahora DA1-a = A1+M1+R1, DA1-b = A2+M2+R1 y DA2 = A1+M1+R2. La sobrecarga del trasdós ya no cuenta como q' en la puntera, el empuje no resta un agua que no se sumaba, el hundimiento usa inclinación de la carga y B', y el deslizamiento no drenado se limita a 0,4·V_d. Los FS bajan mucho en algunos casos (drenado DA1-b: de 13,3 a 0,79 en un muro de 4 m).
+- `piles.py_reese_sand` y la arena de `piles.dynamic_py`: ahora son Reese-Cox-Koop (cuña y flujo, tanh, A). La resistencia **sube** respecto a la versión anterior. Nuevos `reese_sand_ultimate` y `cyclic`.
+- `tunnels`: con φ = 0 el radio plástico se quedaba en R₀ y el túnel salía estable. Los resultados que no existen (terreno que no se sostiene sin soporte) son `None`.
+- `ags4_plaxis`: lectura con `csv` (comas entre comillas); los datos ausentes o ilegibles son `None` o `ValueError`, no 0; el guion compila con identificadores como `BH-01` y ya no apila los estratos de todos los sondeos.
+- API `/bearing-capacity`: `method` es `chen_ec7` (Anexo D) por defecto; antes, Vesic (+11 % a φ = 30°, +37 % a φ = 20°).
+- `site_response` y `wave_propagation_1d`: `use_impedance_recursion=True` por defecto.
+- `excavation`: con agua sobre el fondo y sin `plug_thickness_m`, `FS_uplift=None`, `uplift_evaluated=False` e `is_safe=False`.
+- `piles.mokwa_duncan`: `code` no cambiaba ningún número; queda deprecado con aviso.
+
 ## 1.1.0 — 2026-11-01
 
 Correcciones encontradas al ejecutar los casos de uso del README.

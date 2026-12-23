@@ -3,7 +3,7 @@
 AGS4 (grupos PROJ, LOCA, GEOL, ISPT) → `Ags4Project` con sondeos, estratos clasificados arena/arcilla y SPT;
 `generate_plaxis_python_script` escribe el guion de Remote Scripting (materiales Mohr-Coulomb, sondeos,
 capas, malla). Después la API: /api/geo/health, /gazetas-springs, /liquefaction, /py/matlock, /tunnel-winkler,
-/pile-group/lateral (y su 400) y /bearing-capacity, que todavía sirve la vía deprecada.
+/pile-group/lateral (y su 400) y /bearing-capacity, que por defecto usa el Anexo D y todavía sirve la vía deprecada.
 
 Ejecutar:  python examples/ags4_borehole_parse_plaxis_script_generation_and_rest_api_geo_endpoints_testclient.py
 """
@@ -27,9 +27,10 @@ AGS = '''
 "DATA","S-1","1.5","7.0","Loose to medium dense fine SAND","SAND"
 "DATA","S-1","7.0","14.0","Soft grey silty CLAY","CLAY"
 "DATA","S-1","14.0","20.0","Dense SAND and gravel","SAND"
-"DATA","S-2","0.0","6.5","Medium dense SAND","SAND"
+"DATA","S-2","0.0","1.0","Made ground","FILL"
+"DATA","S-2","1.0","6.5","Medium dense SAND","SAND"
 "DATA","S-2","6.5","13.0","Soft CLAY","CLAY"
-"DATA","S-2","13.0","18.0","Dense GRAVEL","GRAVEL"
+"DATA","S-2","13.0","18.0","Dense SAND and gravel","SAND"
 
 "GROUP","ISPT"
 "HEADING","LOCA_ID","ISPT_TOP","ISPT_NVAL"
@@ -56,7 +57,11 @@ def main() -> None:
     print(f"\nGuion PLAXIS 2D: {len(lines)} líneas, {sum('soilmat' in l for l in lines)} materiales, {sum('g_i.borehole' in l for l in lines)} sondeos, {sum('soillayer' in l for l in lines)} capas. Primeras líneas útiles:")
     for l in lines[9:16]:
         print("   ", l)
-    print("  Los parámetros de los materiales (γ, c, φ, E) son los por defecto por tipo arena/arcilla del lector, no los del informe: hay que sustituirlos antes de calcular.")
+    try:
+        generate_plaxis_python_script(parse_ags4_text(AGS.replace('"DATA","S-2","0.0","1.0","Made ground","FILL"\n', "").replace('"S-2","1.0","6.5"', '"S-2","0.0","6.5"')))
+    except ValueError as exc:
+        print(f"  Si S-2 no tuviera el relleno → ValueError: {exc}")
+    print("  Los parámetros de los materiales (γ, c, φ, E) son los por defecto por tipo arena/arcilla del lector, no los del informe: hay que sustituirlos antes de calcular. El guion no se ha ejecutado nunca contra un servidor de PLAXIS.")
     try:
         from fastapi.testclient import TestClient
 

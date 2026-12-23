@@ -2,10 +2,11 @@
 Propagacion de ondas SH 1D — metodo equivalente lineal (DEEPSOIL / SHAKE91).
 
 Incluye:
-    - Modelo desacoplado capa por capa (Roesset 1977, retrocompatible por defecto)
+    - Modelo desacoplado capa por capa (``use_impedance_recursion=False``): solo
+      vale para una capa sobre base rígida
     - Recursión exacta de matriz de transferencia / impedancia multicapa de
       Kramer (1996) §7.2.3 con contraste de impedancia complejo α_m entre estratos
-      y frente al semiespacio elástico de roca basal (``use_impedance_recursion=True``).
+      y frente al semiespacio elástico de roca basal (por defecto).
 """
 from __future__ import annotations
 
@@ -163,13 +164,14 @@ def propagate_1d(
     profile: Sequence[SoilLayer1D],
     bedrock_Vs: float = 1500.0,
     bedrock_density: float = 2500.0,
-    use_impedance_recursion: bool = False,
+    use_impedance_recursion: bool = True,
     input_motion_type: Literal["outcrop", "within"] = "outcrop",
 ) -> SiteResponseResult:
     """Propaga acelerograma desde bedrock hasta la superficie.
 
-    Cuando ``use_impedance_recursion=True``, utiliza la recursión multicapa de
-    Kramer (1996) con contraste de impedancia entre capas y semiespacio de roca.
+    Por defecto utiliza la recursión multicapa de Kramer (1996) con contraste de
+    impedancia entre capas y semiespacio de roca. Con ``False`` multiplica
+    1/cos(k·h) por capa, incorrecto con más de una.
     """
     n = input_accel.size
     fft_input = np.fft.rfft(input_accel)

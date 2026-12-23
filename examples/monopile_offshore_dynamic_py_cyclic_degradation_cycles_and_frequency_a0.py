@@ -1,6 +1,6 @@
 """Monopilote eólico de 7 m en arcilla y en arena: curvas p-y cíclicas con degradación por número de ciclos y factor dinámico a_0 = ωD/V_s.
 
-`calculate_monopile_dynamic_py` parte de la curva estática (Matlock en arcilla, Reese simplificado en
+`calculate_monopile_dynamic_py` parte de la curva estática (Matlock en arcilla, Reese-Cox-Koop en
 arena), reduce p_ult por ciclos con 1 − λ·log₁₀(N) (λ = 0,08, cota 0,3) y multiplica la rigidez inicial
 por 1 + β·a_0² (β = 0,15). Se recorren N = 1, 10², 10³, 10⁴ ciclos y frecuencias de 0,1 a 1 Hz
 (rotor 1P/3P y oleaje) a z = 6 m. Los coeficientes λ y β son paramétricos, no de norma: el ejemplo

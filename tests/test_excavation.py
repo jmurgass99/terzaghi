@@ -20,13 +20,16 @@ def test_excavacion_profunda_falla():
     assert not r.is_safe
 
 
-def test_NF_dentro_excavacion_uplift_finito():
+def test_NF_dentro_excavacion_sin_tapon_no_inventa_uplift():
     r = check_excavation(ExcavationInput(
         depth_m=5, width_m=5, length_m=5, su_kPa=80,
         water_table_depth_m=2,
     ))
-    assert r.FS_uplift > 0
-    assert r.FS_uplift != float("inf")
+    # Sin espesor de tapon no hay equilibrio que comprobar: antes salia un FS
+    # con el peso del terreno ya excavado.
+    assert r.FS_uplift is None
+    assert not r.uplift_evaluated
+    assert not r.is_safe
 
 
 def test_input_invalido():

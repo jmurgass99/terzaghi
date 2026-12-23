@@ -5,6 +5,7 @@ individual de cada pilote con factores de reduccion p-multiplicador.
 """
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass
 from math import pi, radians, tan
 
@@ -20,7 +21,7 @@ class MokwaDuncanInput:
     phi_deg: float = 30.0
     c_kPa: float = 0.0
     gamma_kN_m3: float = 18.0
-    code: str = "EU"
+    code: str | None = None     # DEPRECADO: no hay factores por norma, no cambia nada
 
 
 @dataclass(frozen=True)
@@ -29,7 +30,7 @@ class MokwaDuncanResult:
     H_block_kN: float
     H_individual_kN: float
     H_group_total_kN: float
-    code: str
+    code: str | None            # eco de la entrada; no implica cumplimiento normativo
 
 
 _P_MULT_ROWS = {1: 1.0, 2: 0.7, 3: 0.5, 4: 0.4}
@@ -40,8 +41,14 @@ def p_multiplier(row_idx: int) -> float:
 
 
 def analyze(inp: MokwaDuncanInput) -> MokwaDuncanResult:
-    if inp.code not in {"EU", "AU", "SG", "US", "CO"}:
-        raise ValueError(f"code invalido: {inp.code}")
+    if inp.code is not None:
+        if inp.code not in {"EU", "AU", "SG", "US", "CO"}:
+            raise ValueError(f"code invalido: {inp.code}")
+        warnings.warn(
+            "MokwaDuncanInput.code no tiene efecto: el resultado es característico, sin "
+            "factores de EC7, AASHTO, NSR-10 ni AS. Aplica los de tu norma aparte.",
+            DeprecationWarning, stacklevel=2,
+        )
     # passive block (Rankine)
     phi = radians(inp.phi_deg)
     Kp = ((1 + (tan(phi)) ** 2) ** 0.5 + tan(phi)) ** 2  # = tan²(45° + φ/2)

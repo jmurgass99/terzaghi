@@ -30,9 +30,10 @@ class ExcavationInput:
 class ExcavationResult:
     N_b: float                       # factor estabilidad Terzaghi (= (γ·H + q)/su)
     FS_basal_heave: float            # Terzaghi: FS = (5.14·su / (γ·H + q))
-    FS_uplift: float                 # contra flotación (uplift)
-    is_safe: bool
+    FS_uplift: float | None          # contra flotación; None = no evaluada (falta el tapón)
+    is_safe: bool                    # False también si falta por evaluar la flotación
     FS_piping: float | None = None   # contra sifonamiento i_crit / i
+    uplift_evaluated: bool = True
 
     def to_dict(self) -> dict[str, Any]:
         d: dict[str, Any] = {
@@ -40,6 +41,7 @@ class ExcavationResult:
             "FS_basal_heave": self.FS_basal_heave,
             "FS_uplift": self.FS_uplift,
             "is_safe": self.is_safe,
+            "uplift_evaluated": self.uplift_evaluated,
         }
         if self.FS_piping is not None:
             d["FS_piping"] = self.FS_piping
@@ -61,6 +63,7 @@ def check_excavation(inp: ExcavationInput,
     FS_basal = (5.14 * su) / (gamma * H + q)
 
     # 2. Levantamiento por flotación (EN 1997-1 §10.2)
+    FS_uplift: float | None
     if inp.plug_thickness_m is not None:
         if inp.plug_thickness_m <= 0:
             raise ValueError("plug_thickness_m debe ser > 0")
@@ -72,8 +75,10 @@ def check_excavation(inp: ExcavationInput,
             h_w = max((H + T_plug) - inp.water_table_depth_m, 0.0)
         FS_uplift = (gamma * T_plug) / (gamma_w * h_w) if h_w > 0 else float("inf")
     elif inp.water_table_depth_m < H:
-        h_w = H - inp.water_table_depth_m
-        FS_uplift = (gamma * H) / (gamma_w * h_w + 1e-9)
+        # Hay agua por encima del fondo y no se conoce el tapón. Hasta la 1.2.0 se
+        # usaba el peso del terreno EXCAVADO (γ·H), que ya no está: daba FS > 1,5
+        # en casos que con el tapón real no llegan a 1.
+        FS_uplift = None
     else:
         FS_uplift = float("inf")
 
@@ -87,7 +92,8 @@ def check_excavation(inp: ExcavationInput,
         FS_piping = i_crit / inp.hydraulic_gradient_i if inp.hydraulic_gradient_i > 0 else float("inf")
         piping_ok = FS_piping >= FS_min
 
-    is_safe = FS_basal >= FS_min and FS_uplift >= FS_min and piping_ok
+    uplift_ok = FS_uplift is not None and FS_uplift >= FS_min
+    is_safe = FS_basal >= FS_min and uplift_ok and piping_ok
 
     return ExcavationResult(
         N_b=N_b,
@@ -95,6 +101,7 @@ def check_excavation(inp: ExcavationInput,
         FS_uplift=FS_uplift,
         is_safe=is_safe,
         FS_piping=FS_piping,
+        uplift_evaluated=FS_uplift is not None,
     )
 
 

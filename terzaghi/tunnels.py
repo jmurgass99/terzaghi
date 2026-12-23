@@ -8,7 +8,7 @@ y genera los parámetros de rigidez de resortes Winkler elastoplásticos.
 from __future__ import annotations
 
 import math
-from typing import List, Tuple
+from typing import List, Optional
 from pydantic import BaseModel, Field
 
 
@@ -42,16 +42,17 @@ class TunnelWinklerInput(BaseModel):
 class TunnelWinklerOutput(BaseModel):
     """Resultados del análisis CCM y resortes Winkler del túnel."""
     Pcr_kPa: float
-    R_p_at_zero_pressure_m: float
-    max_convergence_unsupported_mm: float
+    # None: sin soporte el terreno no alcanza equilibrio (c = 0), no hay valor finito
+    R_p_at_zero_pressure_m: Optional[float]
+    max_convergence_unsupported_mm: Optional[float]
     
     # Rigidez de soporte
     K_support_kPa_mm: float
-    liner_activation_displacement_mm: float
+    liner_activation_displacement_mm: Optional[float]
     
     # Punto de equilibrio
     equilibrium_pressure_kPa: float
-    equilibrium_displacement_mm: float
+    equilibrium_displacement_mm: Optional[float]
     equilibrium_status: str
     
     # Parámetros de resortes Winkler elastoplásticos
@@ -67,6 +68,27 @@ class TunnelWinklerOutput(BaseModel):
 # ---------------------------------------------------------------------------
 # Core Algorítmico de Convergencia-Confinamiento
 # ---------------------------------------------------------------------------
+
+def _plastic_radius_ratio(Pi: float, P0: float, c: float, phi_rad: float) -> float:
+    """R_p/R_0 del equilibrio plástico de Mohr-Coulomb en un túnel circular.
+
+    φ > 0: [2/(kp + 1)·(P0 + c·cotφ)/(Pi + c·cotφ)]^(1/(kp − 1)).
+    φ = 0: exp[(P0 − Pi)/(2c) − 1/2], el límite de la anterior. Devuelve ``inf``
+    si el terreno no puede equilibrarse con esa presión (c = 0 y Pi = 0).
+    """
+    if phi_rad > 1e-6:
+        c_cot = c / math.tan(phi_rad)
+        if Pi + c_cot <= 0.0:
+            return math.inf
+        s = math.sin(phi_rad)
+        kp_1 = 2.0 * s / (1.0 - s)
+        log_r = math.log((1.0 - s) * (P0 + c_cot) / (Pi + c_cot)) / kp_1
+    else:
+        if c <= 0.0:
+            return math.inf
+        log_r = (P0 - Pi) / (2.0 * c) - 0.5
+    return math.exp(log_r) if log_r < 300.0 else math.inf
+
 
 def calculate_tunnel_confinement(inp: TunnelWinklerInput) -> TunnelWinklerOutput:
     """Calcula las curvas de reacción del terreno, soporte y equilibrio elastoplástico del túnel."""
@@ -88,40 +110,34 @@ def calculate_tunnel_confinement(inp: TunnelWinklerInput) -> TunnelWinklerOutput
     # 2. Construcción de la Curva de Reacción del Terreno (GRC)
     pi_vals = []
     u_vals_mm = []
+    self_supporting = True
     
     # Rango de presiones internas
     pressures_Pa = [P0_Pa - i * (P0_Pa / (inp.n_points - 1)) for i in range(inp.n_points)]
     
-    c_cot_phi = c_Pa / math.tan(phi_rad) if inp.phi_deg > 0.0 else 0.0
-
     for Pi in pressures_Pa:
         if Pi >= Pcr_Pa:
             # Fase Elástica
             u = ((1.0 + inp.nu_soil) / E_Pa) * (P0_Pa - Pi) * inp.R0_m
         else:
             # Fase Plástica
-            if inp.phi_deg > 0.0 and (Pi + c_cot_phi) > 0.0:
-                base_rp = (2.0 / (kp + 1.0)) * (P0_Pa + c_cot_phi) / (Pi + c_cot_phi)
-                exponent = 1.0 / (kp - 1.0) if abs(kp - 1.0) > 1e-5 else 1.0
-                Rp = inp.R0_m * (base_rp ** exponent)
-            else:
-                Rp = inp.R0_m
-                
-            u = ((1.0 + inp.nu_soil) / E_Pa) * inp.R0_m * ((P0_Pa - Pcr_Pa) * ((Rp / inp.R0_m) ** 2) + (Pcr_Pa - Pi))
-            
+            rp_ratio = _plastic_radius_ratio(Pi, P0_Pa, c_Pa, phi_rad)
+            u = ((1.0 + inp.nu_soil) / E_Pa) * inp.R0_m * ((P0_Pa - Pcr_Pa) * min(rp_ratio, 1e100) ** 2 + (Pcr_Pa - Pi))
+            if not math.isfinite(rp_ratio):
+                # Sin equilibrio posible a esta presión: la curva termina antes.
+                self_supporting = False
+                break
         u_vals_mm.append(u * 1000.0)
         pi_vals.append(Pi / 1000.0)
-        
-    max_conv_unsupported_mm = u_vals_mm[-1]
-    
-    # 3. Radio plástico máximo a presión interna cero
-    if Pcr_Pa > 0.0 and inp.phi_deg > 0.0 and c_Pa > 0.0:
-        base_rp_zero = (2.0 / (kp + 1.0)) * (P0_Pa + c_cot_phi) / (c_cot_phi)
-        exponent_zero = 1.0 / (kp - 1.0) if abs(kp - 1.0) > 1e-5 else 1.0
-        Rp_zero = inp.R0_m * (base_rp_zero ** exponent_zero)
-    else:
-        Rp_zero = inp.R0_m
-        
+
+    max_conv_unsupported_mm = u_vals_mm[-1] if self_supporting else None
+
+    # 3. Radio plástico a presión interna cero (None: el terreno no se sostiene)
+    Rp_zero: Optional[float] = inp.R0_m
+    if Pcr_Pa > 0.0:
+        ratio_zero = _plastic_radius_ratio(0.0, P0_Pa, c_Pa, phi_rad)
+        Rp_zero = inp.R0_m * ratio_zero if math.isfinite(ratio_zero) else None
+
     # 4. Rigidez y comportamiento del soporte (SCC)
     E_liner_Pa = inp.E_liner_GPa * 1e9
     t_m = inp.thickness_mm / 1000.0
@@ -129,7 +145,10 @@ def calculate_tunnel_confinement(inp: TunnelWinklerInput) -> TunnelWinklerOutput
     K_support_kPa_mm = K_support_Pa_m / 1e6
     
     # Desplazamiento de activación del soporte
-    liner_activation_disp_mm = inp.unsupported_convergence_ratio * max_conv_unsupported_mm
+    liner_activation_disp_mm = (
+        inp.unsupported_convergence_ratio * max_conv_unsupported_mm
+        if max_conv_unsupported_mm is not None else None
+    )
     
     # 5. Hallar el Punto de Equilibrio mediante interpolación y bisección de alta precisión
     def get_ground_pressure(u_target: float) -> float:
@@ -149,7 +168,8 @@ def calculate_tunnel_confinement(inp: TunnelWinklerInput) -> TunnelWinklerOutput
     # Comprobar estabilidad física y geométrica
     # Si la convergencia libre máxima sin soporte supera el 10% del radio del túnel,
     # el túnel sufre un colapso plástico incontrolable antes de poder colocar el soporte.
-    if max_conv_unsupported_mm > 0.10 * inp.R0_m * 1000.0:
+    # Lo mismo si no hay convergencia libre finita (terreno sin cohesión).
+    if max_conv_unsupported_mm is None or max_conv_unsupported_mm > 0.10 * inp.R0_m * 1000.0:
         eq_u = max_conv_unsupported_mm
         eq_P = 0.0
         equilibrium_status = "UNSTABLE_COLLAPSE"
