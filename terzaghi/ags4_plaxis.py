@@ -233,13 +233,15 @@ def generate_plaxis_python_script(
     model_dim: str = "2D",
     host: str = "localhost",
     port: int = 10000,
+    nu: float | None = None,
 ) -> str:
     """Generate a PLAXIS Remote Scripting Python script for the ground model.
 
     PLAXIS soil layers are global: every borehole crosses the same ordered list
     and only the levels change. If the boreholes do not share their sequence of
     geology codes, correlating them is an engineering decision and this raises
-    ValueError. Command syntax follows published PLAXIS 2D examples; the script
+    ValueError. ``nu`` (Poisson, same for every layer) is written only if given:
+    AGS4 does not report it. Command syntax follows published PLAXIS 2D examples; the script
     has NOT been run against a PLAXIS server.
     """
     is_2d = model_dim.upper() == "2D"
@@ -285,6 +287,8 @@ def generate_plaxis_python_script(
         "# 1. Define Mohr-Coulomb soil materials",
         "# Valores por defecto según tipo de suelo, NO del ensayo: sustituir antes de calcular.",
     ]
+    if nu is None:
+        lines.append("# FALTA 'nu' (Poisson): AGS4 no lo da; PLAXIS usará su valor por defecto.")
     defined: set[str] = set()
     for st in holes[0].strata:
         if st.geology_code in defined:
@@ -298,6 +302,7 @@ def generate_plaxis_python_script(
             f"    'Identification', {var.removeprefix('mat_')!r}, 'SoilModel', 2,  # 2 = Mohr-Coulomb",
             f"    'gammaUnsat', {st.unit_weight}, 'gammaSat', {st.unit_weight + 1.5},",
             f"    'Eref', {st.elastic_modulus}, 'cref', {st.cohesion}, 'phi', {st.friction_angle},",
+            *([f"    'nu', {nu},"] if nu is not None else []),
             ")",
             "",
         ]

@@ -53,7 +53,7 @@ def test_fastsap_pysprings_dry_run():
         PySpringNode(z_m=1.0, D_m=0.6, su_kPa=50),
         PySpringNode(z_m=3.0, D_m=0.6, phi_deg=32),
     )
-    cfg = FastSAPPySpringsConfig(nodes=nodes, code="EU")
+    cfg = FastSAPPySpringsConfig(nodes=nodes)
     res = export_to_fastsap(cfg, dry_run=True)
     assert res["dry_run"] is True
     assert res["applied"] == 2
@@ -67,6 +67,6 @@ def test_fastsap_pysprings_mock_client():
         PySpringNode, FastSAPPySpringsConfig, export_to_fastsap,
     )
     mock = MagicMock()
-    cfg = FastSAPPySpringsConfig(nodes=(PySpringNode(z_m=1, D_m=0.5, su_kPa=40),))
+    cfg = FastSAPPySpringsConfig(nodes=(PySpringNode(z_m=1, D_m=0.5, su_kPa=40, tributary_length_m=1.0),))
     res = export_to_fastsap(cfg, client=mock, dry_run=False)
     assert res["dry_run"] is False

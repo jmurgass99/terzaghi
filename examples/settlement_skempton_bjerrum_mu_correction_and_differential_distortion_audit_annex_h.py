@@ -12,14 +12,14 @@ from terzaghi.skempton_bjerrum import SkemptonBjerrumInput, differential_settlem
 
 
 def main() -> None:
-    print("μ de Skempton-Bjerrum (tabla simplificada de Bjerrum 1972 para zapata circular; interpolación bilineal):")
+    print("μ de Skempton-Bjerrum (solución elástica bajo el centro de una zapata circular, B = diámetro):")
     print(f"  {'H/B':>4} " + " ".join(f"A = {A:4.2f}" for A in (0.0, 0.25, 0.5, 0.75, 1.0)))
     for hb in (0.25, 0.5, 1.0, 2.0, 4.0, 10.0):
         print(f"  {hb:4.2f} " + " ".join(f"{skempton_bjerrum(SkemptonBjerrumInput(100.0, A, hb)).mu:8.3f}" for A in (0.0, 0.25, 0.5, 0.75, 1.0)))
     S_oed = 85.0
     print(f"\nZapata B = 3 m sobre 6 m de arcilla (H/B = 2): S_oed = {S_oed:.0f} mm")
     for nombre, A in (("sobreconsolidada (A = 0,3)", 0.3), ("ligeramente SC (A = 0,6)", 0.6), ("normalmente consolidada (A = 1,0)", 1.0)):
-        r = skempton_bjerrum(SkemptonBjerrumInput(S_oed, A, 2.0, code="EU"))
+        r = skempton_bjerrum(SkemptonBjerrumInput(S_oed, A, 2.0))
         print(f"  {nombre:34} μ = {r.mu:.3f} → S = {r.settlement_corrected_mm:.1f} mm")
     zapatas = [{"name": "Z1", "settlement_mm": 22.0, "x": 0.0, "y": 0.0}, {"name": "Z2", "settlement_mm": 38.0, "x": 6.0, "y": 0.0},
                {"name": "Z3", "settlement_mm": 61.0, "x": 12.0, "y": 0.0}, {"name": "Z4", "settlement_mm": 30.0, "x": 6.0, "y": 5.0}]
@@ -36,7 +36,7 @@ def main() -> None:
     print(f"\n  Hallazgos del auditor: {len(hallazgos)} ({sum(f.severity == 'ERROR' for f in hallazgos.values())} ERROR, {sum(f.severity == 'WARNING' for f in hallazgos.values())} WARNING)")
     for f in hallazgos.values():
         print(f"   - {f.message}")
-    print("\nLa tabla de μ es una simplificación de la figura de Bjerrum (cinco columnas de H/B); para un informe conviene leer la curva original. Los límites 1/500 y 1/300 son los orientativos del Anexo H para pórticos: estructuras de fábrica o con acabados frágiles piden menos.")
+    print("\nμ = A + α·(1 − A) vale en el eje de una zapata circular; en zapatas rectangulares o fuera del eje es una aproximación. Los límites 1/500 y 1/300 son los orientativos del Anexo H para pórticos: estructuras de fábrica o con acabados frágiles piden menos.")
 
 
 if __name__ == "__main__":

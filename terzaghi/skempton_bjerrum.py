@@ -1,14 +1,14 @@
 """
 Asentamiento por consolidación con corrección Skempton-Bjerrum (idea #12).
 
-S_real = mu * S_oed, donde mu depende de A (parámetro Skempton, [0..1])
-y de la geometría H/B. Se tabula según Bjerrum 1972.
+S_real = mu * S_oed, donde mu depende de A (parámetro de Skempton) y de H/B.
+La tabla aproximada anterior daba mu hasta un 21 % por debajo de la solución
+elástica con 0 < A < 1, del lado inseguro.
 
-Para soporte multi-code:
-- EU (EC 7): permitir factor μ explícito
-- USA (ACI/AASHTO): igual
-- NSR-10 / AS / SG: igual
+El resultado es característico: ninguna norma cambia el cálculo.
 """
+import math
+import warnings
 from dataclasses import dataclass
 
 
@@ -16,69 +16,45 @@ from dataclasses import dataclass
 class SkemptonBjerrumInput:
     S_oedometer_mm: float
     A_pore: float             # parámetro Skempton A
-    H_over_B: float           # H del estrato/2*B
-    code: str = "EU"
+    H_over_B: float           # espesor de arcilla / diámetro de la zapata circular
+    code: str | None = None   # DEPRECADO: no cambia nada
 
 
 @dataclass(frozen=True)
 class SkemptonResult:
     mu: float
     settlement_corrected_mm: float
-    code: str
+    code: str | None
 
 
-def _interp_mu(A: float, hb: float) -> float:
-    """Interpolación bilineal de tabla Bjerrum 1972 (clay overconsolidated
-    a normally consolidated). Tabla aproximada simplificada."""
-    # Tabla μ para A en [0, 0.5, 1.0] y H/B en [0, 0.5, 1, 4, infinito]
-    # Fuente: Bjerrum 1972 - circular footing
-    table = {
-        0.0: {0.0: 1.0, 0.5: 0.5, 1.0: 0.4, 4.0: 0.3, 10.0: 0.25},
-        0.5: {0.0: 1.0, 0.5: 0.7, 1.0: 0.6, 4.0: 0.55, 10.0: 0.5},
-        1.0: {0.0: 1.0, 0.5: 1.0, 1.0: 1.0, 4.0: 1.0, 10.0: 1.0},
-    }
-    A_clamp = max(0.0, min(1.0, A))
-    hb_clamp = max(0.0, min(10.0, hb))
-    # Encuentra A bounds
-    A_keys = sorted(table.keys())
-    if A_clamp <= A_keys[0]:
-        Alo, Ahi = A_keys[0], A_keys[0]
-    elif A_clamp >= A_keys[-1]:
-        Alo, Ahi = A_keys[-1], A_keys[-1]
+def _mu(A: float, h_over_b: float) -> float:
+    """μ = A + α·(1 − A), con α = ∫Δσ3 dz / ∫Δσ1 dz bajo el centro de una carga circular.
+
+    Integrales cerradas de Boussinesq con ν = 0,5 (carga sin drenaje) y ζ = H/radio.
+    A < 0 se trata como 0; A > 1 (arcilla sensible) da μ > 1.
+    """
+    zeta = 2.0 * h_over_b
+    if zeta < 1e-4:
+        alpha = 1.0
     else:
-        for i in range(len(A_keys) - 1):
-            if A_keys[i] <= A_clamp <= A_keys[i + 1]:
-                Alo, Ahi = A_keys[i], A_keys[i + 1]
-                break
-
-    def interp_h(rowA):
-        hb_keys = sorted(rowA.keys())
-        if hb_clamp <= hb_keys[0]:
-            return rowA[hb_keys[0]]
-        if hb_clamp >= hb_keys[-1]:
-            return rowA[hb_keys[-1]]
-        for i in range(len(hb_keys) - 1):
-            if hb_keys[i] <= hb_clamp <= hb_keys[i + 1]:
-                lo, hi = hb_keys[i], hb_keys[i + 1]
-                t = (hb_clamp - lo) / (hi - lo)
-                return rowA[lo] * (1 - t) + rowA[hi] * t
-        return rowA[hb_keys[-1]]
-
-    mu_lo = interp_h(table[Alo])
-    mu_hi = interp_h(table[Ahi])
-    if Ahi == Alo:
-        return mu_lo
-    t = (A_clamp - Alo) / (Ahi - Alo)
-    return mu_lo * (1 - t) + mu_hi * t
+        r = math.hypot(1.0, zeta)
+        # ζ − r escrito como −1/(ζ + r) para no perder cifras con ζ grande
+        diff = -1.0 / (zeta + r)
+        alpha = 0.5 * (2.0 * diff + 1.0 / r + 1.0) / (diff - 1.0 / r + 2.0)
+    A = max(A, 0.0)
+    return A + alpha * (1.0 - A)
 
 
 def skempton_bjerrum(inp: SkemptonBjerrumInput) -> SkemptonResult:
     if inp.S_oedometer_mm < 0:
         raise ValueError("S_oedometer >= 0")
-    c = inp.code.upper()
-    if c not in ("EU", "EUROCODE", "USA", "ASCE", "NSR", "CO", "AS", "AU", "SG", "SS"):
-        raise ValueError(f"Código desconocido: {inp.code}")
-    mu = _interp_mu(inp.A_pore, inp.H_over_B)
+    if inp.code is not None:
+        if inp.code.upper() not in ("EU", "EUROCODE", "USA", "ASCE", "NSR", "CO", "AS", "AU", "SG", "SS"):
+            raise ValueError(f"Código desconocido: {inp.code}")
+        warnings.warn("SkemptonBjerrumInput.code no tiene efecto.", DeprecationWarning, stacklevel=2)
+    if inp.H_over_B < 0:
+        raise ValueError("H_over_B >= 0")
+    mu = _mu(inp.A_pore, inp.H_over_B)
     return SkemptonResult(mu=mu, settlement_corrected_mm=mu * inp.S_oedometer_mm,
                           code=inp.code)
 

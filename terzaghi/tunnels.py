@@ -120,9 +120,14 @@ def calculate_tunnel_confinement(inp: TunnelWinklerInput) -> TunnelWinklerOutput
             # Fase Elástica
             u = ((1.0 + inp.nu_soil) / E_Pa) * (P0_Pa - Pi) * inp.R0_m
         else:
-            # Fase Plástica
+            # Fase plástica, sin dilatancia (ψ = 0). Con deformación volumétrica solo
+            # elástica y equilibrio r·σr' = σθ − σr, u·r se integra exactamente entre
+            # R_p y R_0: u = (1+ν)/E·R0·[2(1−ν)(P0−Pcr)(Rp/R0)² − (1−2ν)(P0−Pi)].
             rp_ratio = _plastic_radius_ratio(Pi, P0_Pa, c_Pa, phi_rad)
-            u = ((1.0 + inp.nu_soil) / E_Pa) * inp.R0_m * ((P0_Pa - Pcr_Pa) * min(rp_ratio, 1e100) ** 2 + (Pcr_Pa - Pi))
+            u = ((1.0 + inp.nu_soil) / E_Pa) * inp.R0_m * (
+                2.0 * (1.0 - inp.nu_soil) * (P0_Pa - Pcr_Pa) * min(rp_ratio, 1e100) ** 2
+                - (1.0 - 2.0 * inp.nu_soil) * (P0_Pa - Pi)
+            )
             if not math.isfinite(rp_ratio):
                 # Sin equilibrio posible a esta presión: la curva termina antes.
                 self_supporting = False

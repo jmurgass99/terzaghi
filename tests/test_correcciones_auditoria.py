@@ -7,21 +7,27 @@ fichero fallaban en el commit 8e0e856, salvo los dos llamados «control».
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
 from terzaghi.ags4_plaxis import generate_plaxis_python_script, parse_ags4_text
+from terzaghi._foundation.bearing_capacity import inclination_factors as inclination_factors_ec7
 from terzaghi.api.app import create_app
+from terzaghi.bearing_inclination import inclination_factors
 from terzaghi.excavation import ExcavationInput, check_excavation
 from terzaghi.gazetas_springs import GazetasInput, evaluate_gazetas
 from terzaghi.gabion_wall import DESIGN_APPROACHES, GabionLayer, GabionSoil, GabionWall
+from terzaghi.integration.fastsap_pysprings import FastSAPPySpringsConfig, PySpringNode, build_py_curve, export_to_fastsap
 from terzaghi.piles import py_reese_sand
 from terzaghi.piles.dynamic_py import MonopileDynamicPyInput, calculate_monopile_dynamic_py
 from terzaghi.piles.mokwa_duncan import MokwaDuncanInput, analyze
 from terzaghi.site_response import SoilLayer1D, propagate_1d
+from terzaghi.skempton_bjerrum import SkemptonBjerrumInput, skempton_bjerrum
 from terzaghi.tunnels import TunnelWinklerInput, calculate_tunnel_confinement
+from terzaghi.unsaturated import VanGenuchtenParams
 from terzaghi.wave_propagation_1d import SoilLayer, propagate_sh_wave
 
 
@@ -131,6 +137,16 @@ class TestTunelSinFriccion:
         assert r.json()["equilibrium_status"] == "UNSTABLE_COLLAPSE"
 
 
+    def test_desplazamiento_plastico_publicado(self):
+        # Tutorial de RocSupport (Rocscience), caso de Almog et al. (2015), Duncan-Fama
+        # con dilatancia 0 y sin soporte: Rp = 16,27 m, u = 222,69 mm, Pcr = 0,15 MPa.
+        r = calculate_tunnel_confinement(TunnelWinklerInput(
+            R0_m=5.75, P0_kPa=339.0, E_soil_MPa=68.0, nu_soil=0.22, c_kPa=10.0, phi_deg=32.0))
+        assert r.R_p_at_zero_pressure_m == pytest.approx(16.27, abs=0.01)
+        assert r.max_convergence_unsupported_mm == pytest.approx(222.69, abs=0.01)
+        assert r.Pcr_kPa == pytest.approx(150.0, abs=5.0)
+
+
 AGS = '''"GROUP","LOCA"
 "HEADING","LOCA_ID","LOCA_NATE","LOCA_NATN","LOCA_GL","LOCA_FEND"
 "DATA","BH-01","100","200","50","20"
@@ -180,6 +196,11 @@ class TestAGS4:
         assert script.count("g_i.soillayer(") == 2
         assert "Soillayers[0].Zones[0].Bottom.set(45.0)" in script
         assert "Soillayers[0].Zones[1].Bottom.set(45.0)" in script
+
+    def test_nu_se_escribe_solo_si_se_da(self):
+        proj = parse_ags4_text(AGS)
+        assert "FALTA 'nu'" in generate_plaxis_python_script(proj)
+        assert generate_plaxis_python_script(proj, nu=0.3).count("'nu', 0.3,") == 2
 
     def test_secuencias_distintas_piden_correlacion(self):
         otro = AGS.replace('"BH 01","4","9","Dense, grey SAND","301"', '"BH 01","4","9","Peat","501"')
@@ -268,6 +289,38 @@ def test_gazetas_contra_solucion_numerica(ratio):
         assert ref[0] < ref[1] and k[0] < k[1]
 
 
+@pytest.mark.filterwarnings("ignore::DeprecationWarning")
+class TestCargaInclinadaSinDrenaje:
+    @pytest.mark.parametrize("h", [0.25, 0.5, 0.75, 1.0])
+    def test_solucion_exacta_de_green(self, h):
+        # Green (1954), zapata en faja con adherencia: q/cu = 1 + π − asen(h) + √(1 − h²).
+        exacta = (1 + math.pi - math.asin(h) + math.sqrt(1 - h * h)) / (2 + math.pi)
+        A, cu = 4.0, 50.0
+        ic, iq, ig = inclination_factors(1000.0, h * A * cu, cu, 0.0, 2.0, 2.0)
+        assert ic == pytest.approx(exacta, rel=0.03)
+        assert (iq, ig) == (1.0, 1.0)
+
+    def test_si_desliza_no_queda_media_capacidad(self):
+        assert inclination_factors_ec7(H=201.0, V=1000.0, A_eff=4.0, c_d=50.0, phi_deg=0.0)[1] == 0.0
+
+
+@pytest.mark.parametrize("h_b", [0.25, 0.5, 1.0, 2.0, 4.0])
+def test_skempton_bjerrum_contra_integracion_de_boussinesq(h_b):
+    # Carga puntual con ν = 0,5: σ_R = 3P·cosθ/(2πR²), sin otras tensiones. Se integra en
+    # el disco de radio 1 y en profundidad; Δσ3 es la media horizontal en el eje.
+    n = 1500
+    z = (np.arange(n) + 0.5) * 2 * h_b / n
+    # Con r = z·tanθ: dA/R² = 2π·tanθ dθ, así que basta una suma en θ de 0 a atan(1/z).
+    ang = np.arctan(1.0 / z)[:, None] * (np.arange(n) + 0.5) / n
+    d = np.arctan(1.0 / z) / n
+    s1 = (3 * np.cos(ang) ** 2 * np.sin(ang)).sum(axis=1) * d
+    s3 = (1.5 * np.sin(ang) ** 3).sum(axis=1) * d
+    alfa = s3.sum() / s1.sum()
+    for A in (0.0, 0.5):
+        mu = skempton_bjerrum(SkemptonBjerrumInput(100.0, A, h_b)).mu
+        assert mu == pytest.approx(A + alfa * (1 - A), rel=2e-3)
+
+
 def test_excavacion_con_agua_y_sin_tapon_no_se_da_por_segura():
     base = dict(depth_m=6.0, width_m=10.0, length_m=20.0, su_kPa=60.0, water_table_depth_m=2.0)
     r = check_excavation(ExcavationInput(**base))
@@ -281,3 +334,71 @@ def test_mokwa_duncan_avisa_de_que_la_norma_no_cambia_nada():
     with pytest.warns(DeprecationWarning, match="no tiene efecto"):
         analyze(MokwaDuncanInput(**datos, code="US"))
     assert analyze(MokwaDuncanInput(**datos)).code is None
+
+
+class _PropLinkCSI:
+    """Doble con las firmas documentadas por CSI (cPropLink, ayuda de la API de ETABS 2016)."""
+
+    def __init__(self, ret: int = 0) -> None:
+        self.ret, self.props, self.points = ret, {}, {}
+
+    def SetMultiLinearPlastic(self, Name, DOF, Fixed, NonLinear, Ke, Ce, DJ2, DJ3, Notes="", GUID=""):
+        assert all(len(v) == 6 for v in (DOF, Fixed, NonLinear, Ke, Ce))
+        self.props[Name] = (DOF, Fixed, NonLinear, Ke)
+        return (self.ret, DOF, Fixed, NonLinear, Ke, Ce)
+
+    def SetMultiLinearPoints(self, Name, DOF, NumberPoints, F, D, MyType=1, A1=0, A2=0, B1=0, B2=0, Eta=0):
+        activos, fijos, no_lineales, _ = self.props[Name]
+        assert activos[DOF - 1] and no_lineales[DOF - 1] and not fijos[DOF - 1]
+        assert NumberPoints == len(F) == len(D)
+        self.points[Name] = (F, D)
+        return (self.ret, F, D)
+
+
+class _SapModel:
+    def __init__(self, ret: int = 0) -> None:
+        self.PropLink = _PropLinkCSI(ret)
+
+
+class TestExportacionSAP:
+    ARENA = dict(z_m=3.0, D_m=0.8, phi_deg=35.0, gamma_kN_m3=10.0)
+
+    def test_arena_por_defecto_es_reese(self):
+        # openpile 1.0.3: A·pu = 314,461 kN/m
+        assert build_py_curve(PySpringNode(**self.ARENA))[-1][1] == pytest.approx(314.461, rel=1e-3)
+
+    def test_llamadas_con_la_firma_de_CSI(self):
+        sap = _SapModel()
+        cfg = FastSAPPySpringsConfig((PySpringNode(**self.ARENA, tributary_length_m=0.5),))
+        assert export_to_fastsap(cfg, client=sap)["failed"] == {}
+        F, D = sap.PropLink.points["PY_z3.00"]
+        # Fuerza = p·longitud tributaria = 314,461·0,5; curva impar y creciente que pasa por el origen.
+        assert max(F) == pytest.approx(157.23, rel=1e-3)
+        assert list(F) == [-f for f in reversed(F)] and list(D) == [-d for d in reversed(D)]
+        assert 0.0 in D and list(D) == sorted(set(D))
+
+    def test_un_retorno_distinto_de_cero_es_un_fallo(self):
+        cfg = FastSAPPySpringsConfig((PySpringNode(**self.ARENA, tributary_length_m=0.5),))
+        r = export_to_fastsap(cfg, client=_SapModel(ret=1))
+        assert r["applied"] == 0 and list(r["failed"]) == ["PY_z3.00"]
+
+    def test_sin_longitud_tributaria_no_se_exporta(self):
+        with pytest.raises(ValueError, match="tributary_length_m"):
+            export_to_fastsap(FastSAPPySpringsConfig((PySpringNode(**self.ARENA),)), client=_SapModel())
+
+
+@pytest.mark.parametrize("llamada", [
+    lambda: skempton_bjerrum(SkemptonBjerrumInput(100.0, 0.5, 1.0, code="EU")),
+    lambda: VanGenuchtenParams(code="EU"),
+    lambda: export_to_fastsap(FastSAPPySpringsConfig((), code="EU")),
+])
+def test_code_sin_efecto_avisa(llamada):
+    with pytest.warns(DeprecationWarning, match="no tiene efecto"):
+        llamada()
+
+
+def test_version_unica():
+    import terzaghi
+
+    toml = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8")
+    assert f'version = "{terzaghi.__version__}"' in toml

@@ -12,7 +12,13 @@ Correcciones de la auditoría del 2026-12-23. **Cambian resultados**: revisa los
 - `site_response` y `wave_propagation_1d`: `use_impedance_recursion=True` por defecto.
 - `excavation`: con agua sobre el fondo y sin `plug_thickness_m`, `FS_uplift=None`, `uplift_evaluated=False` e `is_safe=False`.
 - `gazetas_springs` y `ssi_springs`: a la torsión `Krz` le faltaba el factor (J/(B/2)⁴)^0,2 (1,2 veces baja en zapata cuadrada, 2,5 con L/B = 4). `Kx` (paralela a L) y `Ky` estaban intercambiadas y su diferencia salía el doble de la debida. El amortiguamiento total cambia con ellas.
-- `piles.mokwa_duncan`: `code` no cambiaba ningún número; queda deprecado con aviso.
+- `tunnels`: el desplazamiento en rama plástica usa la solución exacta sin dilatancia, con los términos 2(1 − ν) y (1 − 2ν). Puede subir o bajar; en un caso publicado por Rocscience pasa de 171 a 223 mm, el valor publicado.
+- `integration.fastsap_pysprings`: la arena usa Reese por defecto (`sand_model="legacy"` queda deprecado). La exportación llamaba a `SetMultiLinearPlastic` con argumentos que no existen en la API de CSI, así que nunca pudo funcionar; ahora crea la propiedad y asigna los puntos con `SetMultiLinearPoints`, comprueba el código de retorno y exige `tributary_length_m`.
+- `skempton_bjerrum`: μ se calcula con la solución elástica en vez de una tabla aproximada, que daba asientos hasta un 21 % bajos con 0 < A < 1. A > 1 ya no se recorta a 1.
+- `bearing_inclination` con φ = 0: i_c omitía N_c y reducía de más. En la vía EC7, con H > A'·c_u quedaba i_c = 0,5; ahora es 0, porque la zapata desliza.
+- `ags4_plaxis`: `generate_plaxis_python_script` acepta `nu`; sin él, el guion avisa de que falta.
+- `code` no cambiaba ningún número en `piles.mokwa_duncan`, `skempton_bjerrum`, `unsaturated` ni `fastsap_pysprings`; queda deprecado con aviso.
+- `__version__` coincide con `pyproject.toml` (1.2.0).
 
 ## 1.1.0 — 2026-11-01
 

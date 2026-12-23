@@ -63,17 +63,18 @@ def inclination_factors(V_kN: float, H_kN: float, c_kPa: float, phi_deg: float,
     ratio = B_eff_m / L_eff_m if L_eff_m > 0 else 1.0
     m = (2.0 + ratio) / (1.0 + ratio)
     Ca = c_kPa * B_eff_m * L_eff_m  # adhesión total en la base (cohesión × área)
-    denom = V_kN + Ca / max(math.tan(phi), 1e-9) if phi_deg > 0 else V_kN
+    if phi_deg <= 0:
+        # Sin drenaje, EN 1997-1 D.3: i_c = ½·[1 + √(1 − H/(A'·c_u))], válido si H <= A'·c_u.
+        # Con más H la base desliza y no hay capacidad portante que corregir.
+        use = H_kN / Ca if Ca > 0 else math.inf
+        return (0.5 * (1.0 + math.sqrt(1.0 - use)) if use <= 1.0 else 0.0), 1.0, 1.0
+    denom = V_kN + Ca / max(math.tan(phi), 1e-9)
     iq = (1.0 - H_kN / denom) ** m if denom > 0 else 0.0
     iq = max(iq, 0.0)
     igamma = (1.0 - H_kN / denom) ** (m + 1.0) if denom > 0 else 0.0
     igamma = max(igamma, 0.0)
-    if phi_deg > 0:
-        Nq = math.exp(math.pi * math.tan(phi)) * math.tan(math.pi / 4 + phi / 2) ** 2
-        ic = iq - (1.0 - iq) / (Nq - 1.0)
-    else:
-        # phi = 0 (arcilla no drenada): i_c = 1 − m·H/(B'·L'·c)
-        ic = 1.0 - m * H_kN / (B_eff_m * L_eff_m * c_kPa) if c_kPa > 0 else 1.0
+    Nq = math.exp(math.pi * math.tan(phi)) * math.tan(math.pi / 4 + phi / 2) ** 2
+    ic = iq - (1.0 - iq) / (Nq - 1.0)
     return max(ic, 0.0), iq, igamma
 
 

@@ -142,6 +142,18 @@ def shape_factors(B_eff: float, L_eff: float, phi_deg: float, Nq: float, Nc: flo
     return sq, sc, sg
 
 
+def _ic_undrained(H: float, A_eff: float, c_d: float) -> float:
+    """i_c de EC7 D.3, definido para H <= A'·c_u.
+
+    Con más H la base desliza: se devuelve 0. Recortar el radicando a 0 dejaba
+    i_c = 0,5, media capacidad portante para una zapata que no se sostiene.
+    """
+    if H <= 0:
+        return 1.0
+    capacity = A_eff * c_d
+    return 0.5 * (1.0 + math.sqrt(1.0 - H / capacity)) if 0 < H <= capacity else 0.0
+
+
 def inclination_factors(
     H: float,
     V: float,
@@ -190,8 +202,7 @@ def inclination_factors(
     if phi_rad <= 1e-9:
         # No drenado (EC7 D.3): el ic depende de H y c_u, NO de V. Se computa aunque
         # V<=0 — el error de abajo es solo de la vía drenada, que sí necesita V.
-        ic = 0.5 * (1.0 + math.sqrt(max(0.0, 1.0 - H / (A_eff * c_d)))) if c_d > 0 else 1.0
-        return 1.0, ic, 1.0
+        return 1.0, _ic_undrained(H, A_eff, c_d), 1.0
 
     # Drenado (Vesic / EN 1997-1 Anexo D): la fórmula asume una resultante de
     # compresión. Con H>0 y V<=0 la inclinación NO es neutra (1,1,1) —sería
@@ -330,11 +341,7 @@ def undrained_bearing_capacity(
     BL = B_eff / L_eff if L_eff > 0 else 0.0
     sc = 1.0 + 0.2 * BL  # EC7 Annex D.3 undrained
 
-    if H_load > 0 and A_eff * cu_d > 0:
-        arg = max(0.0, 1.0 - H_load / (A_eff * cu_d))
-        ic = 0.5 * (1.0 + math.sqrt(arg))
-    else:
-        ic = 1.0
+    ic = _ic_undrained(H_load, A_eff, cu_d)
 
     if overburden_pressure is None:
         overburden_pressure = soil.unit_weight * foundation.depth_m

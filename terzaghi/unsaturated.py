@@ -5,6 +5,7 @@ Bishop (1959): tau = c' + (sigma - u_a + chi*(u_a - u_w)) * tan(phi')
 """
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass
 from math import tan, radians
 
@@ -15,7 +16,11 @@ class VanGenuchtenParams:
     theta_s: float = 0.45
     alpha_1_m: float = 1.0      # 1/m
     n: float = 2.0
-    code: str = "EU"
+    code: str | None = None     # DEPRECADO: no cambia nada
+
+    def __post_init__(self) -> None:
+        if self.code is not None:
+            warnings.warn("VanGenuchtenParams.code no tiene efecto.", DeprecationWarning, stacklevel=3)
 
     @property
     def m(self) -> float:
